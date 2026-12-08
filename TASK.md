@@ -18,8 +18,8 @@ Política de Qualidade: Nenhuma tarefa é marcada como `CONCLUÍDA` sem testes a
 - [x] **T07 — Modo Igreja (10 momentos fixos e sugestões do catálogo)** `[CONCLUÍDA]`
 - [x] **T08 — Modo Barzinho (geração assistida com filtros e alternância)** `[CONCLUÍDA]`
 - [x] **T09 — Modo Palco e rolagem automática (autoscroll)** `[CONCLUÍDA]`
-- [ ] T10 — Exportação PDF e TXT `[EM VALIDAÇÃO; inspeção visual pendente]`
-- [ ] **T11 — Motor Musical e Capotraste Inteligente** `[PENDENTE]`
+- [x] **T10 — Exportação PDF e TXT** `[CONCLUÍDA; inspeção manual confirmada pelo usuário]`
+- [ ] **T11 — Motor Musical e Capotraste Inteligente** `[EM ANDAMENTO; T11.1 concluída; T11.2 aguardando auditoria independente final]`
 - [ ] **T12 — Exportação DOCX e HTML** `[PENDENTE]`
 - [ ] **T13 — Integração Google Drive (OAuth Picker e escopos mínimos)** `[PENDENTE]`
 - [ ] **T14 — Patrocínio via Pix estático** `[PENDENTE]`
@@ -280,8 +280,8 @@ Favoritos não fazem parte do escopo aprovado da T04. A transposição básica e
 - [x] Inspeção manual nos viewports 390×844, 844×390, 768×1024 e 1366×768 confirmada pelo usuário.
 - **Estado da T09**: `CONCLUÍDA`, com validação automatizada registrada acima e inspeção manual confirmada pelo usuário.
 
-### [ ] T10 — Exportação PDF e TXT
-- **Estado**: `EM VALIDACAO; inspecao visual do PDF pendente`
+### [x] T10 — Exportação PDF e TXT
+- **Estado**: `CONCLUÍDA; inspeção visual e downloads aprovados pelo usuário`
 - **Objetivo**: Implementar geração e download de arquivos em formato PDF (com jsPDF) e TXT puro para músicas individuais e playlists completas, mantendo rigorosamente títulos, acordes e ordem.
 - **Dependências**: T04, T06.
 - **Subtarefas**:
@@ -292,7 +292,7 @@ Favoritos não fazem parte do escopo aprovado da T04. A transposição básica e
 - **Testes Obrigatórios**:
   - [x] Testes de formatação cobrem cifra literal, espaços/tabs, acentos, ordem, metadados, nomes e dez momentos vazios.
   - [x] Typecheck, lint, suíte completa e build executados; 230 testes passaram e 46 testes de regras foram ignorados pela configuração atual.
-  - [ ] Inspeção manual do PDF e download real em navegadores desktop e dispositivos móveis.
+  - [x] Inspeção manual do PDF e download real em navegadores desktop e dispositivos móveis confirmados pelo usuário.
 - **Critérios de Aceite**:
   - Ordem e dados em memória preservados; nenhuma escrita do Firestore é chamada durante exportação.
   - Limitação: fontes Courier padrão do jsPDF podem não conter todos os símbolos musicais Unicode. Cortes horizontais comuns preservam o alinhamento relativo; cortes inevitáveis podem atravessar acordes ou palavras.
@@ -300,24 +300,31 @@ Favoritos não fazem parte do escopo aprovado da T04. A transposição básica e
 ---
 
 ### [ ] T11 — Motor Musical e Capotraste Inteligente
-- **Estado**: `PENDENTE — planejado; nenhuma implementação iniciada nesta atualização documental`
+- **Estado**: `EM ANDAMENTO — T11.1 concluída; T11.2 implementada com validações automatizadas, aceite independente pendente; T11.3 a T11.6 permanecem pendentes`
 - **Objetivo**: Desenvolver um motor musical reutilizável em TypeScript puro, executado localmente no navegador, capaz de interpretar acordes, transpor cifras, estimar tonalidades e recomendar posições de capotraste. A cifra original da Biblioteca permanece inalterada.
 - **Dependências**: T04, T06, T09 e T10. Deve ser iniciada somente após a conclusão da T10, salvo decisão futura expressa. Reutiliza a transposição já existente na T09.
 - **Subtarefas**:
-  - [ ] **T11.1 — Parser e representação de acordes**: interpretar notas naturais, sustenidos e bemóis; acordes maiores, menores, sétimas, extensões, suspensos, diminutos e aumentados; inversões e baixos alternativos. Produzir representação estruturada e preservar tokens não reconhecidos sem corromper a cifra.
-  - [ ] **T11.2 — Transposição reutilizável**: consolidar a implementação de `chordTransposer.ts`, manter compatibilidade com o Modo Palco e transpor entre tonalidades preservando letras, pontuação, espaços, quebras de linha e alinhamento. Nunca sobrescrever o conteúdo original da música.
+  - [x] **T11.1 — Parser e representação de acordes**: interpretar notas naturais, sustenidos e bemóis; acordes maiores, menores, sétimas, extensões, suspensos, diminutos e aumentados; inversões e baixos alternativos. Produzir representação estruturada e preservar tokens não reconhecidos sem corromper a cifra.
+  - [ ] **T11.2 — Transposição reutilizável**: consolidar a implementação de `chordTransposer.ts`, manter compatibilidade com o Modo Palco e transpor entre tonalidades preservando letras, pontuação, espaços, quebras de linha e alinhamento. Nunca sobrescrever o conteúdo original da música. Implementação e validações automatizadas presentes; aceite independente final pendente.
   - [ ] **T11.3 — Identificação de tonalidade**: analisar acordes, estimar tonalidades maiores e menores, expor confiança/ambiguidade e permitir resultado inconclusivo quando não houver evidência suficiente.
   - [ ] **T11.4 — Capotraste inteligente**: calcular posições candidatas, apresentar tom de execução e formas correspondentes, aplicar critérios determinísticos e documentados de facilidade, aceitar limites configuráveis e informar quando não houver recomendação confiável. Manter transposição manual disponível.
   - [ ] **T11.5 — Integração com Modo Palco**: expor transposição e recomendações na interface, preservar os controles atuais, recalcular ao trocar música ou tonalidade e não persistir resultados derivados como cifra original.
   - [ ] **T11.6 — Documentação e limites**: documentar formatos de cifra suportados, heurísticas, incertezas da estimativa tonal e critérios de facilidade do capotraste. Não adicionar serviços externos, infraestrutura ou dependências sem justificativa técnica e aprovação.
 - **Testes Obrigatórios**:
-  - [ ] Testes unitários do parser para acordes válidos, inválidos e ambíguos, incluindo inversões e tokens não reconhecidos.
-  - [ ] Testes de transposição para diferentes tipos de acorde e preservação de letras, pontuação, espaços, quebras e alinhamento.
+  - [x] Testes unitários do parser para acordes válidos, inválidos e ambíguos, incluindo inversões e tokens não reconhecidos.
+  - [x] Testes de transposição para diferentes tipos de acorde e preservação de letras, pontuação, espaços, quebras e alinhamento.
   - [ ] Testes de tonalidades maiores, menores e ambíguas, incluindo confiança e resultados inconclusivos.
   - [ ] Testes de capotraste cobrindo recomendações, limites configuráveis, desempates determinísticos e ausência de recomendação confiável.
-  - [ ] Casos sem acordes e com conteúdo ambíguo; comprovar que a cifra original permanece integralmente inalterada.
-  - [ ] Testes de integração com Modo Palco e regressão da transposição e do autoscroll atuais.
-  - [ ] Executar e registrar `npm run typecheck`, `npm run lint`, `npm test` e `npm run build`.
+  - [x] Casos sem acordes e com conteúdo ambíguo; comprovar que a cifra original permanece integralmente inalterada.
+  - [x] Testes de integração com Modo Palco e regressão da transposição e do autoscroll atuais.
+  - [x] Executar e registrar `npm run typecheck`, `npm run lint`, `npm test` e `npm run build`.
+- **Validação da T11.2**:
+  - `npm run typecheck`: passou.
+  - `npm run lint`: passou com 2 avisos preexistentes em `src/features/church-mode/ChurchModePage.tsx` (`react-refresh/only-export-components`).
+  - `npm test`: 24 arquivos passaram, 1 arquivo ignorado; 292 testes passaram e 46 testes de regras Firestore foram ignorados por ausência do emulador.
+  - `npm run build`: passou; Vite reportou chunks acima de 500 kB (incluindo `index` com 932.05 kB e `pdf` com 501.34 kB).
+  - `git diff --check`: passou; Git emitiu avisos de conversão LF/CRLF nos arquivos TypeScript modificados.
+  - A suíte também emitiu avisos existentes do React Router e avisos `act(...)` em testes de `BarModePage`.
 - **Critérios de Aceite**:
   - O núcleo funciona independentemente de React e Firebase, em TypeScript strict e com processamento local.
   - A transposição atual continua funcionando e cifras não reconhecidas não são corrompidas.

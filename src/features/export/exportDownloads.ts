@@ -1,6 +1,7 @@
 import type { ExportMusic, ExportOptions, ExportPlaylist } from './exportFormatters';
 import { formatMusicText, formatPlaylistText, sanitizeExportFilename } from './exportFormatters';
 import type { jsPDF } from 'jspdf';
+import { isChordLine as isParsedChordLine, parseCipher } from '../music-engine/chordParser';
 
 export const MIN_PDF_FONT_SIZE = 12;
 export const PREFERRED_PDF_FONT_SIZE = 14;
@@ -13,28 +14,26 @@ const rightEdgeSafety = 0.5;
 type ColumnRange = { start: number; end: number };
 export type GridPanel = ColumnRange & { lines: string[] };
 
-const chordTokenPattern = /^([A-G](?:#|b)?)(?:(?:m|M|maj|min|dim|aug|sus[24]?|add\d+|\d+|[+°ºø])|\([^)]+\))*(?:\/[A-G](?:#|b)?)?$/;
-
-function normalizeChordCell(cell: string): string {
-  let token = cell.replace(/^\|+|\|+$/g, '');
-  if ((token.startsWith('[') && token.endsWith(']')) || (token.startsWith('(') && token.endsWith(')'))) {
-    token = token.slice(1, -1);
-  }
-  return token;
-}
-
 /** Conservatively recognizes a row made only of chord tokens, not lyric text containing chord-like words. */
 export function isChordLine(line: string): boolean {
-  const trimmed = line.trim();
-  if (!trimmed) return false;
-  const cells = trimmed.split(/\s+/).map(normalizeChordCell).filter(Boolean);
-  if (!cells.length || !cells.every((cell) => chordTokenPattern.test(cell))) return false;
+  const tokens = parseCipher(line);
+  const chords = tokens.filter((token) => token.type === 'chord');
+  if (!chords.length) return false;
+  if (!isParsedChordLine(line)) return false;
 
-  const hasExplicitChord = cells.some((cell) => /[#b/0-9mM]|maj|min|dim|aug|sus|add|[+°ºø]|\(/.test(cell));
-  if (hasExplicitChord) return true;
-  // Bare A and E are common Portuguese words; without chord syntax, don't bold those ambiguous rows.
-  if (cells.some((cell) => cell === 'A' || cell === 'E')) return false;
-  return cells.length > 1 || /^[BCDFG]$/.test(cells[0]) || /^\s+/.test(line);
+  const isBareChordSequence = chords.every((token) =>
+    token.chord.suffix === '' && token.chord.root.accidental === null && token.chord.bass === null,
+  ) && tokens.every((token) => token.type === 'chord' || /^[\s|,;:!?.]*$/.test(token.raw));
+
+  if (isBareChordSequence) {
+    const roots = chords.map((token) => token.type === 'chord' ? token.chord.root.letter : '').join(' ');
+    // Keep bare A/E lines conservative in PDF styling, except the established A E D chord row.
+    if ((roots === 'A' || roots === 'E') || ((roots.includes('A') || roots.includes('E')) && roots !== 'A E D')) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function downloadBlob(blob: Blob, filename: string): void {

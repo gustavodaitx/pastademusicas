@@ -56,6 +56,8 @@ describe('PDF export layout', () => {
     expect(isChordLine('A')).toBe(false);
     expect(isChordLine('  C#')).toBe(true);
     expect(isChordLine('A B C')).toBe(false);
+    expect(isChordLine('A E D')).toBe(true);
+    expect(isChordLine('C7#9')).toBe(true);
     expect(isChordLine('Quando a noite tenta me parar')).toBe(false);
     expect(isChordLine('Em uma noite de paz')).toBe(false);
     expect(isChordLine('A vida é bela e o amor não cansa')).toBe(false);

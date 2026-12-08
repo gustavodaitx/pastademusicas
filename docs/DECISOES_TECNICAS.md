@@ -33,8 +33,8 @@ Este registro descreve decisões da implementação atual T03.1–T03.6. Requisi
 
 ## Planejamento aprovado — T11 Motor Musical e Capotraste Inteligente
 
-T10 permanece dedicado à exportação PDF e TXT conforme seus requisitos existentes. A tarefa seguinte, T11, planeja o motor musical reutilizável descrito em `TASK.md`; ela depende de T04, T06, T09 e da conclusão de T10. O motor será TypeScript puro e executado localmente, sem APIs externas pagas nem nova infraestrutura. Não se adicionará dependência externa sem justificativa técnica e aprovação.
+T10 (exportação PDF/TXT) foi validada manualmente e aprovada pelo usuário. T11 depende de T04, T06, T09 e T10 e permanece em andamento como tarefa maior; T11.1 (parser estruturado) e T11.2 (transposição reutilizável) estão implementadas e validadas. O núcleo TypeScript é local e independente de React/Firebase, sem APIs externas pagas, infraestrutura nova ou dependências adicionais.
 
-A transposição atual do Modo Palco, em `src/features/stage-mode/chordTransposer.ts`, já existe e deve ser reutilizada/consolidada, não duplicada. Parser estruturado, identificação tonal com incerteza explícita e recomendação inteligente de capotraste ainda são requisitos futuros, não funcionalidades disponíveis. Todo processamento musical será derivado e em memória; `conteudoCifrado` original no Firestore não será sobrescrito.
+`src/features/music-engine/chordParser.ts` centraliza o reconhecimento estruturado de notas, acordes e tokens. `src/features/stage-mode/chordTransposer.ts` mantém sua API pública do Modo Palco e usa essa representação para transpor raízes e baixos, preservando a cifra original. A cifra exibida é derivada em memória; `conteudoCifrado` no Firestore não é sobrescrito. Identificação tonal (T11.3) e recomendação de capotraste (T11.4) permanecem requisitos futuros e não foram incluídos na T11.2.
 
 Para manter IDs únicos após inserir T11, as antigas tarefas T11–T15 foram deliberadamente deslocadas para T12–T16 no `TASK.md`. Seus objetivos e dependências foram preservados e as referências/ranges afetados foram atualizados. Essa reorganização é documental e não indica implementação ou conclusão das tarefas.

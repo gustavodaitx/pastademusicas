@@ -425,9 +425,10 @@ Aceite: sem duplicatas evitáveis e sem conteúdo inventado.
 [ ] T09 — Modo palco e rolagem automática
 Tema escuro, tamanho de fonte, velocidade, pausar/retomar.
 Aceite: controles funcionam em desktop e celular.
-[ ] T10 — Exportação PDF e TXT — validação automatizada executada; inspeção visual ainda pendente (detalhes em `TASK.md` e `docs/ARQUITETURA.md`).
+Nota de referência: esta lista preserva a numeração histórica desta especificação. O planejamento vigente foi reorganizado após a inclusão da T11 de Motor Musical: `TASK.md` é a referência atual; a antiga T11 (DOCX/HTML) corresponde à T12 atual, e as tarefas subsequentes foram deslocadas até a T16. T10 foi aprovada após inspeção manual; T11.1 e T11.2 estão implementadas, sem concluir a tarefa maior T11.
+[x] T10 — Exportação PDF e TXT — validação automatizada e inspeção visual aprovadas pelo usuário (detalhes em `TASK.md` e `docs/ARQUITETURA.md`).
 Exportar música e playlist localmente, com opção de metadados; PDF A4 sempre em orientação retrato. O PDF prefere 14 pt e não reduz a cifra abaixo de 12 pt; linhas identificadas como acordes usam fonte monoespaçada em negrito azul-escuro, e letras usam fonte normal preta. Painéis preservam os mesmos limites de coluna para todas as linhas.
-Aceite automatizado: ordem, estrutura textual, acentos, alinhamento de tokens, identificação de acordes, dimensões, margens e paginação cobertos. A inspeção visual de legibilidade e compatibilidade em dispositivos ainda é necessária.
+Aceite automatizado: ordem, estrutura textual, acentos, alinhamento de tokens, identificação de acordes, dimensões, margens e paginação cobertos. Inspeção visual de legibilidade e compatibilidade em dispositivos confirmada pelo usuário.
 [ ] T11 — Exportação DOCX e HTML
 Implementar e testar compatibilidade.
 Aceite: arquivos abrem e conteúdo está legível.
