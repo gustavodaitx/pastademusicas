@@ -9,12 +9,20 @@ const mocks = vi.hoisted(() => ({
   listMusics: vi.fn(),
   getPlaylistById: vi.fn(),
   getChurchPlaylist: vi.fn(),
+  createMusic: vi.fn(),
+  duplicateMusic: vi.fn(),
+  updateMusic: vi.fn(),
+  deleteMusic: vi.fn(),
 }));
 
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { uid: 'stage-user' }, loading: false }) }));
 vi.mock('../services/musicRepository', () => ({
+  createMusic: mocks.createMusic,
+  duplicateMusic: mocks.duplicateMusic,
   getMusicById: mocks.getMusicById,
   listMusics: mocks.listMusics,
+  updateMusic: mocks.updateMusic,
+  deleteMusic: mocks.deleteMusic,
 }));
 vi.mock('../services/playlistRepository', () => ({
   getPlaylistById: mocks.getPlaylistById,
@@ -58,6 +66,50 @@ describe('StageModePage', () => {
     expect(await screen.findByRole('heading', { name: /Primeira/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Área da cifra').textContent).toBe('C       G\nLetra  intacta');
     expect(mocks.getMusicById).toHaveBeenCalledWith('song-1');
+  });
+
+  it('transposes minor keys from the original cipher without writing music data', async () => {
+    const originalCipher = 'Am     E7\nA vida é linda';
+    const minorSong = Object.freeze({
+      id: 'minor-song',
+      titulo: 'Tonalidade menor',
+      artista: 'Artista',
+      tomOriginal: 'Am',
+      conteudoCifrado: originalCipher,
+    });
+    mocks.getMusicById.mockResolvedValue(minorSong);
+
+    renderStage('/palco?musicaId=minor-song');
+    await screen.findByRole('heading', { name: 'Tonalidade menor' });
+    const cipherArea = screen.getByLabelText('Área da cifra');
+    expect(cipherArea.textContent).toBe(originalCipher);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subir meio tom' }));
+    expect(screen.getByRole('button', { name: /Tom: A#m/ })).toBeInTheDocument();
+    expect(cipherArea.textContent).toContain('A#m');
+    expect(cipherArea.textContent).toContain('F7');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subir meio tom' }));
+    expect(screen.getByRole('button', { name: /Tom: Bm/ })).toBeInTheDocument();
+    expect(cipherArea.textContent).toContain('Bm');
+    expect(cipherArea.textContent).toContain('F#7');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abaixar meio tom' }));
+    expect(screen.getByRole('button', { name: /Tom: A#m/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Abaixar meio tom' }));
+    expect(screen.getByRole('button', { name: /Tom: Am/ })).toBeInTheDocument();
+    expect(cipherArea.textContent).toBe(originalCipher);
+    expect(minorSong.conteudoCifrado).toBe(originalCipher);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subir meio tom' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Subir meio tom' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tom: Bm/ }));
+    expect(screen.getByRole('button', { name: /Tom: Am/ })).toBeInTheDocument();
+    expect(cipherArea.textContent).toBe(originalCipher);
+    expect(mocks.createMusic).not.toHaveBeenCalled();
+    expect(mocks.duplicateMusic).not.toHaveBeenCalled();
+    expect(mocks.updateMusic).not.toHaveBeenCalled();
+    expect(mocks.deleteMusic).not.toHaveBeenCalled();
   });
 
   it('loads playlist songs in order and uses their custom execution key', async () => {

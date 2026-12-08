@@ -1,95 +1,48 @@
+import {
+  isChordLine as isParsedChordLine,
+  parseChord,
+  parseCipher,
+  parseNote,
+  type CipherToken,
+  type ParsedChord,
+  type ParsedNote,
+} from '../music-engine/chordParser';
+
 const SHARP_SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 const FLAT_SCALE = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
-
-const NOTE_TO_INDEX: Record<string, number> = {
-  c: 0,
-  'b#': 0,
-  'c#': 1,
-  db: 1,
-  d: 2,
-  'd#': 3,
-  eb: 3,
-  e: 4,
-  fb: 4,
-  f: 5,
-  'e#': 5,
-  'f#': 6,
-  gb: 6,
-  g: 7,
-  'g#': 8,
-  ab: 8,
-  a: 9,
-  'a#': 10,
-  bb: 10,
-  b: 11,
-  cb: 11,
-};
-
-// Regex para acordes individuais: Root + Acidente + Extensão/Qualidade + Baixo invertido
-// Ex: C, C#m7, D/F#, G#m7(b5), Bb7M, Asus4, Cdim, B7(9)/D#
-const CHORD_TOKEN_REGEX = /^([A-G][#b]?)((?:m|M|maj|min|dim|aug|sus[24]?|[0-9]+|\+|º|°|-|\([^)]+\))*)(?:\/([A-G][#b]?))?$/;
-
-// Palavras comuns em português com 1 ou 2 letras que poderiam ser confundidas com acordes em linhas de letra
-const COMMON_PORTUGUESE_WORDS = new Set([
-  'a',
-  'e',
-  'o',
-  'as',
-  'os',
-  'de',
-  'da',
-  'do',
-  'em',
-  'no',
-  'na',
-  'um',
-  'se',
-  'me',
-  'te',
-  'eu',
-  'tu',
-  'ele',
-  'ela',
-  'nos',
-  'que',
-  'por',
-  'com',
-  'sem',
-  'mas',
-  'ou',
-  'ja',
-  'já',
-  'so',
-  'só',
-  'pra',
-  'pro',
-  'vai',
-  'vou',
-  'foi',
-  'bem',
-  'bom',
-  'sim',
-  'nao',
-  'não',
-]);
 
 /**
  * Normaliza e transpõe uma única nota musical por N semitons.
  */
 export function transposeNote(note: string, semitones: number, preferFlat?: boolean): string {
-  const normalized = note.trim().toLowerCase();
-  const index = NOTE_TO_INDEX[normalized];
-  if (index === undefined) return note;
+  const normalized = note.trim();
+  const isMinorKey = normalized.toLowerCase().endsWith('m');
+  const noteText = isMinorKey ? normalized.slice(0, -1) : normalized;
+  const parsedNote = parseNote(noteText);
+  if (!parsedNote) return note;
 
-  const targetIndex = (index + (semitones % 12) + 12) % 12;
+  const targetIndex = (parsedNote.pitchClass + (semitones % 12) + 12) % 12;
 
   // Decide entre sustenido ou bemol
   const useFlat = preferFlat !== undefined
     ? preferFlat
-    : normalized.includes('b') || (semitones < 0 && targetIndex !== 6);
+    : parsedNote.accidental === 'b' || (semitones < 0 && targetIndex !== 6);
 
   const targetScale = useFlat ? FLAT_SCALE : SHARP_SCALE;
-  return targetScale[targetIndex];
+  return `${targetScale[targetIndex]}${isMinorKey ? 'm' : ''}`;
+}
+
+function noteText(note: ParsedNote): string {
+  return `${note.letter}${note.accidental ?? ''}`;
+}
+
+function transposeParsedChord(chord: ParsedChord, semitones: number): string {
+  if (semitones === 0) return chord.raw;
+
+  const preferFlat = chord.root.accidental === 'b' || chord.bass?.accidental === 'b';
+  const root = transposeNote(noteText(chord.root), semitones, preferFlat);
+  const bass = chord.bass ? `/${transposeNote(noteText(chord.bass), semitones, preferFlat)}` : '';
+  return `${root}${chord.suffix}${bass}`;
 }
 
 /**
@@ -97,16 +50,8 @@ export function transposeNote(note: string, semitones: number, preferFlat?: bool
  */
 export function transposeSingleChord(chord: string, semitones: number): string {
   if (semitones === 0) return chord;
-  const match = chord.match(CHORD_TOKEN_REGEX);
-  if (!match) return chord;
-
-  const [, root, extension = '', bass] = match;
-  const preferFlat = root.includes('b') || (bass ? bass.includes('b') : false);
-
-  const transposedRoot = transposeNote(root, semitones, preferFlat);
-  const transposedBass = bass ? transposeNote(bass, semitones, preferFlat) : null;
-
-  return `${transposedRoot}${extension}${transposedBass ? `/${transposedBass}` : ''}`;
+  const parsedChord = parseChord(chord);
+  return parsedChord ? transposeParsedChord(parsedChord, semitones) : chord;
 }
 
 /**
@@ -121,97 +66,80 @@ export function isChordToken(token: string): boolean {
   // Remove pontuação terminal solta como vírgula, dois-pontos ou barra de compasso
   clean = clean.replace(/^[|]+|[|:,]+$/g, '').trim();
   if (!clean) return false;
-  return CHORD_TOKEN_REGEX.test(clean);
+  return parseChord(clean) !== null;
 }
 
 /**
  * Analisa se uma linha de texto é predominantemente uma linha de acordes.
  */
 export function isChordLine(line: string): boolean {
-  const trimmed = line.trim();
-  if (!trimmed) return false;
-
-  // Se for linha de comentário ou cabeçalho puro tipo "[Refrão]" ou "[Intro]"
-  if (/^\[[^\]]+\]$/.test(trimmed) && !trimmed.includes(':')) {
-    // Ex: "[Intro]" sem acordes
-    return false;
-  }
-
-  // Remove marcas de compasso e colchetes externos comuns
-  const cleanLine = trimmed
-    .replace(/^\[(intro|refrão|verso|ponte|solo|final)[^\]]*\]/i, '')
-    .trim();
-
-  if (!cleanLine) return false;
-
-  const tokens = cleanLine.split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return false;
-
-  let chordCount = 0;
-  let lyricCount = 0;
-
-  for (const token of tokens) {
-    // Ignorar símbolos comuns de tablatura/compasso
-    if (/^[|/%()\-+.:]+$/.test(token)) continue;
-
-    const lower = token.toLowerCase();
-    if (COMMON_PORTUGUESE_WORDS.has(lower)) {
-      lyricCount += 2; // Forte indício de letra
-      continue;
-    }
-
-    if (isChordToken(token)) {
-      chordCount++;
-    } else {
-      lyricCount++;
-    }
-  }
-
-  if (chordCount === 0) return false;
-  return chordCount >= lyricCount;
+  return isParsedChordLine(line);
 }
 
 /**
- * Transpõe uma linha de acordes mantendo a compensação de espaços monoespaçados.
+ * Advances a display column using the conventional eight-column tab stop.
  */
-export function transposeChordLine(line: string, semitones: number): string {
-  if (semitones === 0) return line;
+function advanceDisplayColumn(startColumn: number, text: string): number {
+  let column = startColumn;
+  for (const character of text) {
+    column = character === '\t' ? column + (8 - (column % 8)) : column + 1;
+  }
+  return column;
+}
 
-  // Regex para capturar acordes e os espaços que os seguem
-  // Ex: "C       G/B      Am"
-  const tokenRegex = /([^\s]+)(\s*)/g;
+function alignChordGap(gap: string, outputColumn: number, targetColumn: number): string {
+  const trailingSpaces = gap.match(/ *$/)?.[0] ?? '';
+  const fixedPart = gap.slice(0, gap.length - trailingSpaces.length);
+  const fixedColumn = advanceDisplayColumn(outputColumn, fixedPart);
+  let padding = targetColumn - fixedColumn;
+
+  if (padding < 0) return gap;
+  if (padding === 0 && /^ +$/.test(gap)) padding = 1;
+  return `${fixedPart}${' '.repeat(padding)}`;
+}
+
+function transposeTokensWithAlignment(tokens: readonly CipherToken[], semitones: number): string {
+  const originalColumns: number[] = [];
+  let sourceColumn = 0;
+  for (const token of tokens) {
+    originalColumns.push(sourceColumn);
+    sourceColumn = advanceDisplayColumn(sourceColumn, token.raw);
+  }
+
   let result = '';
-  let pendingSpaceCompensation = 0;
+  let outputColumn = 0;
+  let index = 0;
 
-  let match: RegExpExecArray | null;
-  while ((match = tokenRegex.exec(line)) !== null) {
-    const originalToken = match[1];
-    let trailingSpaces = match[2];
+  while (index < tokens.length) {
+    const token = tokens[index];
+    if (token.type === 'text') {
+      result += token.raw;
+      outputColumn = advanceDisplayColumn(outputColumn, token.raw);
+      index += 1;
+      continue;
+    }
 
-    if (isChordToken(originalToken)) {
-      const transposedChord = transposeSingleChord(originalToken, semitones);
-      const lengthDelta = transposedChord.length - originalToken.length;
+    const transposed = transposeParsedChord(token.chord, semitones);
+    const rendered = token.notation === 'bracketed' ? `[${transposed}]` : transposed;
+    result += rendered;
+    outputColumn = advanceDisplayColumn(outputColumn, rendered);
 
-      // Compensação de espaçamento:
-      // Se o acorde cresceu (delta > 0), precisamos encurtar os espaços seguintes
-      // Se encolheu (delta < 0), precisamos aumentar os espaços seguintes (apenas se já havia espaços após o acorde)
-      let adjustedSpacesCount = trailingSpaces.length;
-      if (trailingSpaces.length > 0) {
-        adjustedSpacesCount = trailingSpaces.length - lengthDelta - pendingSpaceCompensation;
-        if (adjustedSpacesCount < 1) {
-          // Garante ao menos 1 espaço de separação se havia espaço originalmente
-          pendingSpaceCompensation = 1 - adjustedSpacesCount;
-          adjustedSpacesCount = 1;
-        } else {
-          pendingSpaceCompensation = 0;
-        }
-      }
+    let nextChordIndex = index + 1;
+    while (nextChordIndex < tokens.length && tokens[nextChordIndex].type !== 'chord') {
+      nextChordIndex += 1;
+    }
 
-      trailingSpaces = ' '.repeat(Math.max(0, adjustedSpacesCount));
-      result += transposedChord + trailingSpaces;
+    if (nextChordIndex < tokens.length) {
+      const gap = tokens
+        .slice(index + 1, nextChordIndex)
+        .map((gapToken) => gapToken.raw)
+        .join('');
+      const alignedGap = alignChordGap(gap, outputColumn, originalColumns[nextChordIndex]);
+      result += alignedGap;
+      outputColumn = advanceDisplayColumn(outputColumn, alignedGap);
+      index = nextChordIndex;
     } else {
-      // Token não acorde (ex: barra de compasso '|' ou texto de introdução)
-      result += originalToken + trailingSpaces;
+      index += 1;
     }
   }
 
@@ -219,45 +147,64 @@ export function transposeChordLine(line: string, semitones: number): string {
 }
 
 /**
- * Transpõe acordes embutidos em colchetes em linhas de letra: "[C]Era uma [G]vez..."
+ * Transposes only recognized chords. Between chords, only trailing ASCII spaces
+ * may change to retain the next chord's original display column. Tabs,
+ * punctuation and line endings are never rewritten. At least one separator is
+ * kept when alignment would otherwise join adjacent chord tokens; if the target
+ * column is unreachable, the original gap is retained.
  */
-function transposeInlineBrackets(line: string, semitones: number): string {
-  return line.replace(/\[([^\]]+)\]/g, (_match, innerContent) => {
-    // Se o conteúdo dentro dos colchetes for acordes separados por espaços
-    const parts = innerContent.split(/(\s+)/);
-    const transposedParts = parts.map((part: string) => {
-      if (isChordToken(part)) {
-        return transposeSingleChord(part, semitones);
-      }
-      return part;
-    });
-    return `[${transposedParts.join('')}]`;
-  });
+export function transposeChordLine(line: string, semitones: number): string {
+  if (semitones === 0) return line;
+  return transposeTokensWithAlignment(parseCipher(line), semitones);
+}
+
+function transposeInlineBrackets(tokens: readonly CipherToken[], semitones: number): string {
+  return tokens
+    .map((token) => {
+      if (token.type !== 'chord' || token.notation !== 'bracketed') return token.raw;
+      return `[${transposeParsedChord(token.chord, semitones)}]`;
+    })
+    .join('');
+}
+
+function transposeLine(line: string, semitones: number): string {
+  const tokens = parseCipher(line);
+  if (isParsedChordLine(line)) return transposeTokensWithAlignment(tokens, semitones);
+  if (tokens.some((token) => token.type === 'chord' && token.notation === 'bracketed')) {
+    return transposeInlineBrackets(tokens, semitones);
+  }
+  return line;
 }
 
 /**
- * Transpõe uma cifra completa preservando quebras de linha e alinhamento monoespaçado.
+ * Transposes recognized chords while preserving original line-ending sequences.
  */
 export function transposeCipher(cipherContent: string, semitones: number): string {
   if (!cipherContent || semitones === 0) return cipherContent;
 
-  const lines = cipherContent.split('\n');
-  const transposedLines = lines.map((line) => {
-    // 1. Se a linha tem acordes entre colchetes embutidos na letra
-    if (line.includes('[') && line.includes(']')) {
-      return transposeInlineBrackets(line, semitones);
+  let result = '';
+  let lineStart = 0;
+  let index = 0;
+
+  while (index < cipherContent.length) {
+    const character = cipherContent[index];
+    if (character !== '\r' && character !== '\n') {
+      index += 1;
+      continue;
     }
 
-    // 2. Se a linha for uma linha de acordes dedicada
-    if (isChordLine(line)) {
-      return transposeChordLine(line, semitones);
+    result += transposeLine(cipherContent.slice(lineStart, index), semitones);
+    if (character === '\r' && cipherContent[index + 1] === '\n') {
+      result += '\r\n';
+      index += 2;
+    } else {
+      result += character;
+      index += 1;
     }
+    lineStart = index;
+  }
 
-    // 3. Linha comum de letra ou instrução
-    return line;
-  });
-
-  return transposedLines.join('\n');
+  return result + transposeLine(cipherContent.slice(lineStart), semitones);
 }
 
 /**
@@ -268,15 +215,11 @@ export function transposeCipher(cipherContent: string, semitones: number): strin
 export function calculateSemitoneDistance(fromKey: string | null, toKey: string | null): number {
   if (!fromKey || !toKey) return 0;
 
-  const cleanFrom = fromKey.trim().replace(/m$/i, '').toLowerCase();
-  const cleanTo = toKey.trim().replace(/m$/i, '').toLowerCase();
+  const fromNote = parseNote(fromKey.trim().replace(/m$/i, ''));
+  const toNote = parseNote(toKey.trim().replace(/m$/i, ''));
+  if (!fromNote || !toNote) return 0;
 
-  const fromIndex = NOTE_TO_INDEX[cleanFrom];
-  const toIndex = NOTE_TO_INDEX[cleanTo];
-
-  if (fromIndex === undefined || toIndex === undefined) return 0;
-
-  let delta = (toIndex - fromIndex) % 12;
+  let delta = (toNote.pitchClass - fromNote.pitchClass) % 12;
   // Normaliza para o caminho mais curto (-5..+6)
   if (delta > 6) delta -= 12;
   if (delta < -6) delta += 12;

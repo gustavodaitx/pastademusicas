@@ -46,7 +46,7 @@ Este projeto adota como diretriz estrutural a **ausência total de custos obriga
 - PDF é gerado localmente com `jspdf` (MIT), importado dinamicamente apenas ao solicitar PDF; TXT usa Blob nativo do navegador. Nenhum serviço externo ou infraestrutura paga é usada.
 - O chunk de jsPDF neste build tem aproximadamente 391 kB (129 kB gzip) e só é carregado na geração de PDF. O build ainda reporta chunks acima de 500 kB no pacote geral.
 - A fonte padrão Courier do jsPDF mantém acentos portugueses comuns, mas não cobre todos os símbolos musicais Unicode. Acentos são mantidos; outros glifos podem não ser exibidos corretamente.
-- Todas as páginas PDF usam A4 retrato. A cifra prefere 14 pt e mantém 12 pt como mínimo; conteúdo extenso é distribuído em páginas/painéis, cujos cortes comuns preservam posições horizontais relativas. Linhas identificadas como acordes usam Courier Bold azul-escuro; letras usam Courier normal preta. Tabs são expandidas para espaços até a próxima coluna múltipla de oito. Uma quebra inevitável pode cortar um acorde ou palavra em linhas sem espaços. Courier pode não cobrir alguns símbolos musicais Unicode, e uma inspeção visual manual continua pendente.
+- Todas as páginas PDF usam A4 retrato. A cifra prefere 14 pt e mantém 12 pt como mínimo; conteúdo extenso é distribuído em páginas/painéis, cujos cortes comuns preservam posições horizontais relativas. Linhas identificadas como acordes usam Courier Bold azul-escuro; letras usam Courier normal preta. Tabs são expandidas para espaços até a próxima coluna múltipla de oito. Uma quebra inevitável pode cortar um acorde ou palavra em linhas sem espaços. Courier pode não cobrir alguns símbolos musicais Unicode; a inspeção visual e os downloads foram confirmados pelo usuário.
 - Downloads são criados a partir dos dados em memória. A geração não altera documentos ou metadados e não executa escrita no Firestore.
 
 ---
@@ -74,9 +74,10 @@ Este projeto adota como diretriz estrutural a **ausência total de custos obriga
 - O arraste usa HTML5 nativo e o suporte pode variar em navegadores móveis. Botões de subir/descer e as setas do teclado são alternativas acessíveis.
 - Excluir uma playlist remove seus itens, não as músicas. Excluir uma música da Biblioteca mantém referências existentes; elas aparecem como indisponíveis e podem ser removidas manualmente. A duplicação depende de que todas as referências ainda apontem para músicas existentes; falhas de persistência acionam tentativa de limpeza compensatória, que também pode falhar e deve ser reportada.
 
-## 6. Motor musical planejado (T11)
+## 6. Motor musical (T11)
 
-- A T11 prevê processamento local no navegador, em TypeScript, sem APIs externas, backend, Cloud Functions ou infraestrutura paga. A transposição já existente no Modo Palco será reutilizada; parser estruturado, análise tonal e cálculo de capotraste ainda não foram implementados.
-- Não há dependência nova aprovada para o motor. Qualquer proposta de biblioteca externa precisa de justificativa técnica e aprovação antes de ser adicionada; a abordagem planejada é manter o núcleo independente de dependências externas.
-- A cifra derivada para transposição/capotraste existe somente em memória/apresentação. A cifra original permanece no documento Firestore sem alteração, evitando gravações ou custo adicional de persistência para essas operações.
-- As heurísticas de identificação de tonalidade e facilidade de execução têm limites: podem resultar em ambiguidade ou falta de recomendação confiável. A T11 deve expor essa incerteza, documentar os critérios e cobrir os casos em testes; não deve inventar resultados.
+- T11.1 (parser estruturado) e T11.2 (transposição reutilizável) estão implementadas em TypeScript local, sem APIs externas, backend, Cloud Functions ou infraestrutura paga. A transposição usa o parser como fonte única de reconhecimento; análise tonal e cálculo de capotraste ainda não foram implementados.
+- Nenhuma dependência foi adicionada para o motor. O núcleo permanece independente de React e Firebase e não exige plano Blaze.
+- A cifra transposta é uma representação derivada em memória/apresentação. O conteúdo original da música não é alterado nem gravado durante a operação.
+- A transposição conserva os caracteres textuais e os terminadores de linha. Para alinhamento, pode ajustar somente espaços ASCII finais entre tokens de acorde; tabs permanecem tabs e mantém-se ao menos um espaço quando a alternativa seria juntar acordes adjacentes. Se a posição-alvo não for alcançável mantendo tabs e os demais caracteres, o intervalo original é conservado e a coluna pode variar. Assim, não se promete preservar simultaneamente cada contagem de espaço, separação e toda coluna em todos os casos.
+- A identificação de tonalidade e as heurísticas de capotraste permanecem fora deste escopo. Quando implementadas, devem expor ambiguidade ou falta de recomendação confiável em vez de inventar resultados.
